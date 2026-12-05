@@ -1,6 +1,7 @@
 #include "KMeterManager.h"
 
 static const unsigned long INIT_RETRY_INTERVAL = 30000;
+static const uint8_t MAX_FAILED_READS = 3;
 
 KMeterManager::KMeterManager() {
     initialized = false;
@@ -10,6 +11,7 @@ KMeterManager::KMeterManager() {
     currentTempFahrenheit = 0.0;
     internalTempCelsius = 0.0;
     errorStatus = 255;
+    failedReads = 0;
     
     i2cAddress = 0x66;
     sdaPin = 26;
@@ -115,6 +117,14 @@ void KMeterManager::update() {
         internalTempCelsius = (float)internalC / 100.0;
         
         Serial.printf("KMeter: %.2f°C / %.2f°F\n", currentTempCelsius, currentTempFahrenheit);
+        failedReads = 0;
+    } else if (++failedReads >= MAX_FAILED_READS) {
+        // A hung I2C bus reads as 0xFF forever; restart the driver so the retry path re-inits it
+        Serial.printf("KMeter: %u failed reads (status %u), resetting I2C\n", failedReads, errorStatus);
+        failedReads = 0;
+        initialized = false;
+        lastInitAttempt = currentTime - INIT_RETRY_INTERVAL;  // retry on next update
+        Wire.end();
     }
     
     lastReadTime = currentTime;

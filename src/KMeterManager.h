@@ -15,6 +15,7 @@ private:
     float currentTempFahrenheit;
     float internalTempCelsius;
     uint8_t errorStatus;
+    uint8_t failedReads;
     
     // Konfiguration
     uint8_t i2cAddress;
